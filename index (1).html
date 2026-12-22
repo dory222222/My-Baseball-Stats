@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 야구 기록실</title>
+<meta name="claude:search" content="사회인 야구 개인 타격 기록을 경기별로 입력하고 누적 통계를 보는 페이지. 소속 팀, 리그, 포지션, 날짜와 타석·타수·안타 종류·볼넷·삼진·도루, 투수 이닝·실점·자책·탈삼진을 적으면 타율, 출루율, 장타율, OPS, 평균자책점, WHIP가 계산된다. 엑셀 표를 붙여 넣어 여러 경기를 한꺼번에 넣을 수 있다. 연도·소속·리그별로 나눠 보는 개인 야구 스탯 트래커, 기록지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 기록지 종이 바탕에 남색 잉크, 야구공 실밥의 붉은색 강조. 큰 숫자는 전광판 글꼴. 한 열 레이아웃, 표만 가로 스크롤 */
+:root{--bg:#f3f4f0;--surface:#fff;--ink:#14213d;--muted:#5f6b80;--line:#d7dbe2;--brand:#14213d;--accent:#c8102e;--good:#2d6a4f;--s1:#2a66c8;--s2:#c8102e;
+--num:"Bebas Neue","IBM Plex Sans KR",sans-serif;--body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--surface:#19202f;--ink:#e9ecf3;--muted:#98a3b8;--line:#2c3549;--brand:#9db4e8;--accent:#ff6b7f;--good:#6fcf9f;--s1:#5b8def;--s2:#f0576d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1420;--surface:#19202f;--ink:#e9ecf3;--muted:#98a3b8;--line:#2c3549;--brand:#9db4e8;--accent:#ff6b7f;--good:#6fcf9f;--s1:#5b8def;--s2:#f0576d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{margin:0;font-weight:700;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:6px 0 14px;border-bottom:3px double var(--ink)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.logo h1{font-size:24px;letter-spacing:-.02em}
+.ball{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);background:var(--surface);position:relative;overflow:hidden;flex:none}
+.ball::before,.ball::after{content:"";position:absolute;top:-4px;width:22px;height:32px;border:2px dotted var(--accent);border-radius:50%}
+.ball::before{left:-17px}.ball::after{right:-17px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav a{padding:7px 12px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:500}
+nav a.on{background:var(--ink);color:var(--bg)}
+.note{margin:12px 0 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px}
+#view{padding:18px 0 60px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.grow{flex:1 1 150px;min-width:0}
+.list{display:flex;flex-direction:column;gap:10px}
+h2{font-size:21px}h3{font-size:16px}
+.muted{color:var(--muted);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:42px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.btn.red{color:var(--accent)}
+.btn.sm{padding:5px 10px;min-height:34px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],input[type=date],input[type=number],input[type=password],select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;min-height:42px;min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 13px;background:var(--surface);cursor:pointer;min-height:38px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:700}
+.slash{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.slash .card{border-top:4px solid var(--accent)}
+.slash b{display:block;font-family:var(--num);font-weight:400;font-size:46px;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.counts{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:1px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.counts div{background:var(--surface);padding:10px 8px;text-align:center;outline:1px solid var(--line)}
+.counts b{display:block;font-family:var(--num);font-weight:400;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.counts span{font-size:12px;color:var(--muted)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td.k{font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.step{display:flex;gap:4px}
+.step input{width:100%;text-align:center;font-weight:700}
+.step button{width:42px;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:8px;cursor:pointer;font-size:20px;line-height:1}
+#imp-text{width:100%;min-height:190px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;resize:vertical}
+.grp{border-top:1px solid var(--line);padding-top:12px}
+.game{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.game .d{font-family:var(--num);font-size:22px;letter-spacing:.03em}
+.pill{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);white-space:nowrap}
+.warn{color:var(--accent);font-weight:500}
+.ok{color:var(--good);font-weight:500}
+body.ro .eo{display:none!important}
+.prof{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;border-left:6px solid var(--accent)}
+.prof .no{font-family:var(--num);font-size:64px;line-height:.9;min-width:56px;text-align:center}
+.prof p{margin:2px 0 0}
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.rec{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.rec b{font-size:22px;line-height:1.25}
+.rec small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.trendwrap{overflow-x:auto}
+.trendbox{position:relative;min-width:560px}
+.trend{width:100%;height:auto;display:block;touch-action:pan-y}
+.trend .grid{stroke:var(--line);stroke-width:1}
+.trend .yr{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;opacity:.6}
+.trend .ax{fill:var(--muted);font:12px var(--body)}
+.trend .endl{fill:var(--ink);font:700 13px var(--body)}
+.trend .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.trend .ln.s1{stroke:var(--s1)}.trend .ln.s2{stroke:var(--s2)}
+.trend .dot{stroke:var(--surface);stroke-width:2}.trend .dot.s1{fill:var(--s1)}.trend .dot.s2{fill:var(--s2)}
+.trend .cross{stroke:var(--muted);stroke-width:1}
+.tip{position:absolute;top:6px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.14);white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}.sw.s1{background:var(--s1)}.sw.s2{background:var(--s2)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:90vw;display:none;z-index:5}
+</style>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#stats"><span class="ball" aria-hidden="true"></span><h1>내 야구 기록실</h1></a>
+    <nav id="nav">
+      <a href="#stats" data-r="stats">통계</a>
+      <a href="#games" data-r="games">경기 기록</a>
+      <a href="#settings" data-r="settings" class="eo">프로필·설정</a>
+    </nav>
+  </header>
+  <div id="banner"></div>
+  <main id="view"><p class="muted">불러오는 중입니다.</p></main>
+</div>
+<p id="foot" style="text-align:center;margin:0;padding:0 0 28px;display:none"><button class="btn sm" id="adm" type="button">기록 관리</button></p>
+<div id="toast" role="status"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+const FB={apiKey:"AIzaSyArnWeWfzNRzyeVovDwbPNtitWcmQ6j92s",authDomain:"my-baseball-stats-43c18.firebaseapp.com",projectId:"my-baseball-stats-43c18",storageBucket:"my-baseball-stats-43c18.firebasestorage.app",messagingSenderId:"433651644575",appId:"1:433651644575:web:b977f429d64d1827134aaa"};
+let auth=null,uidNow=null,canEdit=false,authReady=false,authFail=false,unlockBusy=false,showPw=false;
+const DEF={teams:["광운대 페가수스","구천"],leagues:["AUBL","파워리그","구리한강시민리그"]};
+const POS=["투수","포수","1루수","2루수","3루수","유격수","좌익수","중견수","우익수","지명타자"];
+const NUM=[["pa","타석"],["ab","타수"],["h1","1루타"],["h2","2루타"],["h3","3루타"],["hr","홈런"],["bb","볼넷"],["hbp","사구"],["so","삼진"],["rbi","타점"],["r","득점"],["sb","도루"],["cs","도루 실패"],["sf","희생플라이"],["sh","희생번트"]];
+const GROUPS=[["타석과 타수",["pa","ab"]],["안타",["h1","h2","h3","hr"]],["출루와 삼진",["bb","hbp","so"]],["타점·득점·주루",["rbi","r","sb","cs"]],["희생타",["sf","sh"]]];
+const PNUM=[["pinn","이닝"],["pout","추가 아웃 (0~2)"],["ph","피안타"],["phr","피홈런"],["pr","실점"],["per","자책점"],["pbb","볼넷 허용"],["phbp","사구 허용"],["pk","탈삼진"],["pnp","투구 수"]];
+const PSUM=["ph","phr","pr","per","pbb","phbp","pk"];
+const DEC=[["","없음"],["W","승"],["L","패"],["S","세이브"],["H","홀드"]];
+const pmax=k=>k==="pnp"?300:k==="pout"?2:99;
+const COLS=["games","config"];
+const S={games:{},config:{}};
+const LS="my-baseball-v1";
+let mode="loading",db=null,stale=false,dead=false,got={},pending=false;
+let imp={text:"",kind:"official",team:"",league:"",year:String(new Date().getFullYear()),rows:null,busy:false};
+let form=null,armed=null,armTimer=null,flt={year:"",team:"",league:"",kind:""};
+const kindOf=g=>g.kind==="extra"?"extra":"official",KIND={official:"공식 기록 경기",extra:"비공식 경기"};
+const view=document.getElementById("view");
+
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);let val;
+  for(const k in attrs||{}){const v=attrs[k];if(v==null||v===false)continue;
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;
+    else if(k==="value")val=v;else if(k==="disabled")e.disabled=true;
+    else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);
+    else if(k==="style")e.style.cssText=v;else e.setAttribute(k,v===true?"":v);}
+  for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}
+  if(val!==undefined)e.value=val;
+  return e;
+}
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
+const clone=o=>JSON.parse(JSON.stringify(o));
+let toastTimer;
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3500);}
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+function arm(key,fn){if(armed===key){armed=null;clearTimeout(armTimer);fn();return;}armed=key;clearTimeout(armTimer);armTimer=setTimeout(()=>{armed=null;render();},3500);render();}
+const cfg=()=>{const c=S.config.main||{};return{teams:Array.isArray(c.teams)?c.teams:DEF.teams,leagues:Array.isArray(c.leagues)?c.leagues:DEF.leagues,profile:c.profile&&typeof c.profile==="object"?c.profile:{}};};
+const gamesSorted=()=>Object.values(S.games).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
+const n=(v,mx=99)=>{const x=Math.floor(+v);return isFinite(x)&&x>0?Math.min(x,mx):0;};
+
+/* ---------- 저장 ---------- */
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||"{}");for(const c of COLS)S[c]=d[c]||{};}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){toast("이 브라우저에 저장하지 못했습니다.");}}
+const queue={};
+function persist(col,id){
+  if(mode==="local"){saveLocal();return;}
+  if(mode!=="db"||dead)return;
+  const path=col+"/"+id,body=S[col][id]?clone(S[col][id]):null;
+  let ref;try{ref=db.doc(path);}catch(e){toast("저장 경로가 올바르지 않습니다.");return;}
+  queue[path]=(queue[path]||Promise.resolve()).then(()=>body?ref.set(body):ref.delete()).catch(e=>{
+    const c=e&&e.code;
+    toast(c==="permission-denied"?"저장 권한이 없습니다. 비밀번호를 다시 확인해 주세요.":c==="resource-exhausted"?"저장 공간이 가득 찼습니다.":"저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
+  });
+}
+function put(col,obj){if(!canWrite())return false;S[col][obj.id]=obj;persist(col,obj.id);return true;}
+function del(col,id){if(!canWrite())return false;delete S[col][id];persist(col,id);return true;}
+const typing=()=>{const a=document.activeElement;return a&&(view.contains(a)||document.getElementById("banner").contains(a))&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);};
+function softRender(){if(typing()){pending=true;return;}render();}
+async function init(){
+  addEventListener("hashchange",()=>{armed=null;if(route()!=="edit")form=null;render();});
+  document.addEventListener("focusout",()=>{if(pending)setTimeout(()=>{if(pending&&!typing())render();},0);});
+  document.getElementById("adm").addEventListener("click",()=>{showPw=true;render();const i=document.getElementById("pw");if(i)i.focus();scrollTo(0,0);});
+  if(!window.firebase){mode="local";loadLocal();render();return;}
+  render();
+  try{firebase.initializeApp(FB);db=firebase.firestore();auth=firebase.auth();}catch(e){mode="local";loadLocal();render();return;}
+  const timer=setTimeout(()=>{stale=true;render();},10000);
+  for(const c of COLS){
+    db.collection(c).onSnapshot({includeMetadataChanges:true},snap=>{
+      const o={};
+      for(const doc of snap.docs){if(doc.exists===false)continue;const v=doc.data();if(v){o[doc.id]=clone(v);o[doc.id].id=doc.id;}}
+      S[c]=o;got[c]=true;
+      if(COLS.every(x=>got[x])){mode="db";if(!snap.metadata||!snap.metadata.fromCache){clearTimeout(timer);stale=false;}softRender();}
+    },()=>{clearTimeout(timer);stale=false;dead=true;mode="db";render();});
+  }
+  auth.onAuthStateChanged(async u=>{
+    if(!u){auth.signInAnonymously().catch(()=>{authFail=true;softRender();});return;}
+    uidNow=u.uid;
+    try{const d=await db.doc("editors/"+u.uid).get();canEdit=d.exists;}catch(e){canEdit=false;}
+    authReady=true;softRender();
+  });
+}
+async function unlock(){
+  const i=document.getElementById("pw"),v=i?i.value:"";
+  if(!v||!uidNow||unlockBusy)return;
+  unlockBusy=true;
+  try{await db.doc("editors/"+uidNow).set({code:v});canEdit=true;showPw=false;toast("이 기기에서 기록을 수정할 수 있습니다.");}
+  catch(e){toast(e&&e.code==="permission-denied"?"비밀번호가 맞지 않습니다.":"확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");}
+  unlockBusy=false;render();
+}
+function canWrite(){
+  if(mode==="db"&&!canEdit){toast("보기 전용입니다. 맨 아래 기록 관리에서 비밀번호를 입력하면 수정할 수 있습니다.");return false;}
+  return true;
+}
+
+/* ---------- 계산 ---------- */
+function agg(gs){
+  const t={g:gs.length};NUM.forEach(([k])=>t[k]=0);
+  gs.forEach(g=>NUM.forEach(([k])=>t[k]+=n(g[k])));
+  t.h=t.h1+t.h2+t.h3+t.hr;t.tb=t.h1+2*t.h2+3*t.h3+4*t.hr;
+  const d=t.ab+t.bb+t.hbp+t.sf;
+  t.avg=t.ab?t.h/t.ab:NaN;t.obp=d?(t.h+t.bb+t.hbp)/d:NaN;t.slg=t.ab?t.tb/t.ab:NaN;t.ops=t.obp+t.slg;
+  const pg=gs.filter(g=>g.pitched);t.pg=pg.length;t.outs=0;t.pnp=0;t.w=t.l=t.s=t.hd=0;PSUM.forEach(k=>t[k]=0);
+  pg.forEach(g=>{t.outs+=outsOf(g);PSUM.forEach(k=>t[k]+=n(g[k]));t.pnp+=n(g.pnp,300);
+    if(g.pdec==="W")t.w++;else if(g.pdec==="L")t.l++;else if(g.pdec==="S")t.s++;else if(g.pdec==="H")t.hd++;});
+  t.xbh=t.h2+t.h3+t.hr;t.iso=t.slg-t.avg;const bip=t.ab-t.so-t.hr+t.sf;t.babip=bip>0?(t.h-t.hr)/bip:NaN;
+  t.bbk=t.so?t.bb/t.so:NaN;t.bbp=t.pa?t.bb/t.pa:NaN;t.kp=t.pa?t.so/t.pa:NaN;t.sbp=t.sb+t.cs?t.sb/(t.sb+t.cs):NaN;
+  t.kbb=t.pbb?t.pk/t.pbb:NaN;t.bb7=t.outs?t.pbb*21/t.outs:NaN;t.h7=t.outs?t.ph*21/t.outs:NaN;
+  t.era=t.outs?t.per*21/t.outs:NaN;t.whip=t.outs?(t.pbb+t.ph)*3/t.outs:NaN;t.k9=t.outs?t.pk*21/t.outs:NaN;
+  return t;
+}
+const f2=x=>isFinite(x)?x.toFixed(2):"-";
+const pct=x=>isFinite(x)?Math.round(x*100)+"%":"-";
+const hitsOf=g=>n(g.h1)+n(g.h2)+n(g.h3)+n(g.hr);
+const tbOf=g=>n(g.h1)+2*n(g.h2)+3*n(g.h3)+4*n(g.hr);
+const dstr=d=>String(d||"").replace(/-/g,".");
+const asc=(a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0);
+const ipText=o=>Math.floor(o/3)+(o%3?" "+(o%3)+"/3":"");
+const outsOf=g=>g.pitched?n(g.pinn)*3+n(g.pout,2):0;
+function pitchLine(g){
+  if(!g.pitched)return "";
+  const p=["투수 "+ipText(outsOf(g))+"이닝",n(g.pr)+"실점("+n(g.per)+"자책)"];
+  [["ph","피안타"],["pbb","볼넷"],["pk","탈삼진"]].forEach(([k,l])=>{if(n(g[k]))p.push(l+" "+n(g[k]));});
+  const d=DEC.find(x=>x[0]===g.pdec);if(g.pdec&&d)p.push(d[1]);
+  return p.join(" · ");
+}
+const fullLine=g=>[(g.pitched&&!n(g.pa))?"":lineOf(g),pitchLine(g)].filter(Boolean).join(" / ");
+const f3=x=>isFinite(x)?x.toFixed(3).replace(/^0\./,"."):"-";
+function lineOf(g){
+  const hits=n(g.h1)+n(g.h2)+n(g.h3)+n(g.hr),parts=[n(g.pa)+"타석 "+n(g.ab)+"타수 "+hits+"안타"];
+  const xb=[];if(n(g.h2))xb.push("2루타 "+n(g.h2));if(n(g.h3))xb.push("3루타 "+n(g.h3));if(n(g.hr))xb.push("홈런 "+n(g.hr));
+  if(xb.length)parts[0]+=" ("+xb.join(", ")+")";
+  [["rbi","타점"],["r","득점"],["bb","볼넷"],["hbp","사구"],["so","삼진"],["sb","도루"]].forEach(([k,l])=>{if(n(g[k]))parts.push(n(g[k])+l);});
+  return parts.join(" · ");
+}
+
+/* ---------- 화면 ---------- */
+function route(){return location.hash.replace(/^#/,"")||"stats";}
+function render(){
+  pending=false;
+  const r=route();
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.r===r||(a.dataset.r==="games"&&(r==="edit"||r==="import"))));
+  const ttl=cfg().profile.name?cfg().profile.name+" 야구 기록실":"내 야구 기록실";
+  document.querySelector(".logo h1").textContent=ttl;if(document.title!==ttl)document.title=ttl;
+  const b=document.getElementById("banner");b.replaceChildren();
+  const ro=mode==="db"&&!canEdit;
+  document.body.classList.toggle("ro",ro);
+  document.getElementById("foot").style.display=ro&&authReady&&!dead?"":"none";
+  if(mode==="local")b.append(h("p",{class:"note",text:"저장소에 연결하지 못해 지금은 이 브라우저에만 저장됩니다. 인터넷 연결을 확인하고 페이지를 새로 열어 주세요."}));
+  if(ro&&!dead){
+    if(authFail)b.append(h("p",{class:"note",text:"기기 인증에 실패했습니다. 조회는 되지만 수정하려면 페이지를 새로 열어 주세요."}));
+    else if(showPw&&authReady)b.append(h("div",{class:"note row"},h("span",{class:"grow",text:"기록을 수정하려면 비밀번호를 입력하세요."}),
+      h("input",{type:"password",id:"pw",autocomplete:"off","aria-label":"관리 비밀번호",placeholder:"관리 비밀번호",onkeydown:e=>{if(e.key==="Enter")unlock();}}),
+      h("button",{class:"btn sm pri",type:"button",text:"확인",onclick:unlock}),
+      h("button",{class:"btn sm",type:"button",text:"닫기",onclick:()=>{showPw=false;render();}})));
+  }
+  if(dead)b.append(h("p",{class:"note",text:"저장소를 읽지 못했습니다. 페이지를 새로 열어 주세요. 계속되면 Firebase 보안 규칙을 확인해야 합니다."}));
+  else if(stale)b.append(h("p",{class:"note",text:mode==="db"?"최신 기록인지 아직 확인하지 못했습니다. 연결되면 자동으로 갱신됩니다.":"저장소에 아직 연결하지 못했습니다. 연결되면 자동으로 표시됩니다."}));
+  if(mode==="loading"){view.replaceChildren(h("p",{class:"muted",text:"불러오는 중입니다."}));return;}
+  const nodes=r==="games"?vGames():r==="import"?vImport():r==="edit"?vEdit():r==="settings"?vSettings():vStats();
+  view.replaceChildren(...[nodes].flat().filter(Boolean));
+  if(r==="edit")updHint();
+}
+
+const HEAD=["구분","경기","타석","타수","안타","2루타","3루타","홈런","타점","득점","볼넷","사구","삼진","도루","타율","출루율","장타율","OPS"];
+function statRow(label,t){return h("tr",{},h("td",{class:"k",text:label}),[t.g,t.pa,t.ab,t.h,t.h2,t.h3,t.hr,t.rbi,t.r,t.bb,t.hbp,t.so,t.sb].map(x=>h("td",{text:x})),[t.avg,t.obp,t.slg,t.ops].map(x=>h("td",{class:"k",text:f3(x)})));}
+function statTable(title,rows){
+  if(!rows.length)return null;
+  return h("div",{class:"card list"},h("h3",{text:title}),h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},HEAD.map(x=>h("th",{text:x})))),h("tbody",{},rows.map(([l,gs])=>statRow(l,agg(gs)))))));
+}
+function sv(tag,attrs,...kids){const e=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const k in attrs||{}){const v=attrs[k];if(v==null||v===false)continue;if(k==="text")e.textContent=v;else e.setAttribute(k,v);}
+  for(const c of kids.flat())if(c)e.append(c);return e;}
+function profileCard(){
+  const p=cfg().profile;
+  if(!p.name&&!p.number&&!p.bio&&!p.pos&&!p.hand&&!p.team)return h("a",{class:"btn sm eo",href:"#settings",style:"align-self:flex-start",text:"프로필 입력하기"});
+  return h("div",{class:"card prof"},p.number?h("span",{class:"no","aria-label":"등번호 "+p.number,text:p.number}):null,
+    h("div",{class:"grow"},h("h2",{text:p.name||"이름 미입력"}),
+      [p.pos,p.hand,p.team].filter(Boolean).length?h("p",{class:"muted",text:[p.pos,p.hand,p.team].filter(Boolean).join(" · ")}):null,
+      p.bio?h("p",{text:p.bio}):null));
+}
+function recordsCard(gs){
+  const seq=gs.slice().sort(asc),items=[],u=x=>v=>v+x;
+  const best=(label,fn,unit,pool)=>{let top=0,g=null,cnt=0;(pool||seq).forEach(x=>{const v=fn(x);if(v>top){top=v;g=x;cnt=1;}else if(v===top&&v>0){g=x;cnt++;}});
+    if(top>0)items.push([label,unit(top),dstr(g.date)+(g.opp?" vs "+g.opp:"")+(cnt>1?" 외 "+(cnt-1)+"번":"")]);};
+  best("한 경기 최다 안타",hitsOf,u("안타"));best("한 경기 최다 루타",tbOf,u("루타"));best("한 경기 최다 타점",g=>n(g.rbi),u("타점"));
+  best("한 경기 최다 득점",g=>n(g.r),u("득점"));best("한 경기 최다 도루",g=>n(g.sb),u("도루"));
+  const streak=(label,hit,skip)=>{let cur=0,st=null,top=0,bs=null,be=null;
+    seq.forEach(g=>{if(skip(g))return;if(hit(g)){if(!cur)st=g;cur++;if(cur>top){top=cur;bs=st;be=g;}}else cur=0;});
+    if(top>1)items.push([label,top+"경기",dstr(bs.date)+" ~ "+dstr(be.date)]);};
+  streak("최장 연속 안타",g=>hitsOf(g)>0,g=>n(g.ab)===0);
+  streak("최장 연속 출루",g=>hitsOf(g)+n(g.bb)+n(g.hbp)>0,g=>n(g.pa)===0);
+  const multi=seq.filter(g=>hitsOf(g)>=2).length;if(multi)items.push(["멀티히트 경기",multi+"경기","한 경기 2안타 이상"]);
+  const hrg=seq.filter(g=>n(g.hr)>0).length;if(hrg)items.push(["홈런 친 경기",hrg+"경기","홈런 합계 "+seq.reduce((a,g)=>a+n(g.hr),0)+"개"]);
+  const pg=seq.filter(g=>g.pitched);
+  best("한 경기 최다 탈삼진",g=>n(g.pk),u("탈삼진"),pg);best("한 경기 최다 이닝",outsOf,v=>ipText(v)+"이닝",pg);
+  if(!items.length)return null;
+  return h("div",{class:"card list"},h("h3",{text:"개인 최고 기록"}),h("div",{class:"recs"},items.map(([l,v,sub])=>h("div",{class:"rec"},h("span",{class:"muted",text:l}),h("b",{text:v}),h("small",{text:sub})))));
+}
+function trendCard(gs){
+  const seq=gs.filter(g=>n(g.pa)>0).sort(asc);
+  if(seq.length<2)return null;
+  const pts=seq.map((g,i)=>{const t=agg(seq.slice(0,i+1));return {g,avg:isFinite(t.avg)?t.avg:0,ops:isFinite(t.ops)?t.ops:0};});
+  const W=720,H=290,L=46,R=96,T=14,B=32,pw=W-L-R,ph=H-T-B,N=pts.length;
+  const top=Math.max(.4,...pts.map(p=>Math.max(p.avg,p.ops))),step=top>1.6?.5:top>.8?.25:.1,ymax=Math.ceil(top/step-1e-9)*step;
+  const X=i=>L+pw*i/(N-1),Y=v=>T+ph*(1-v/ymax);
+  const svg=sv("svg",{class:"trend",viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"경기별 누적 타율과 OPS 추이. 최근 타율 "+f3(pts[N-1].avg)+", OPS "+f3(pts[N-1].ops)});
+  for(let k=0;k*step<=ymax+1e-9;k++){const v=k*step;svg.append(sv("line",{class:"grid",x1:L,x2:L+pw,y1:Y(v),y2:Y(v)}),sv("text",{class:"ax",x:L-7,y:Y(v),"text-anchor":"end","dominant-baseline":"central",text:f3(v)}));}
+  let py="",lastLabelX=-99;
+  pts.forEach((p,i)=>{const y=String(p.g.date).slice(0,4);if(y===py)return;py=y;
+    if(i>0)svg.append(sv("line",{class:"yr",x1:X(i),x2:X(i),y1:T,y2:T+ph}));
+    if(X(i)-lastLabelX>44){svg.append(sv("text",{class:"ax",x:X(i)+(i>0?4:0),y:H-11,"text-anchor":"start",text:y+"년"}));lastLabelX=X(i);}});
+  const path=k=>pts.map((p,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(p[k]).toFixed(1)).join("");
+  svg.append(sv("path",{class:"ln s1",d:path("avg")}),sv("path",{class:"ln s2",d:path("ops")}));
+  const last=pts[N-1],xe=X(N-1);let ya=Y(last.avg),yo=Y(last.ops);
+  if(Math.abs(ya-yo)<16){const mid=(ya+yo)/2;if(ya>=yo){ya=mid+8;yo=mid-8;}else{ya=mid-8;yo=mid+8;}}
+  svg.append(sv("circle",{class:"dot s1",cx:xe,cy:Y(last.avg),r:4}),sv("circle",{class:"dot s2",cx:xe,cy:Y(last.ops),r:4}),
+    sv("text",{class:"endl",x:xe+10,y:ya,"dominant-baseline":"central",text:"타율 "+f3(last.avg)}),sv("text",{class:"endl",x:xe+10,y:yo,"dominant-baseline":"central",text:"OPS "+f3(last.ops)}));
+  const cross=sv("line",{class:"cross",y1:T,y2:T+ph,style:"display:none"}),d1=sv("circle",{class:"dot s1",r:5,style:"display:none"}),d2=sv("circle",{class:"dot s2",r:5,style:"display:none"});
+  svg.append(cross,d1,d2);
+  const tip=h("div",{class:"tip",style:"display:none"});
+  const show=e=>{const r=svg.getBoundingClientRect();if(!r.width)return;
+    let i=Math.round(((e.clientX-r.left)/r.width*W-L)/pw*(N-1));i=Math.max(0,Math.min(N-1,i));const p=pts[i];
+    cross.setAttribute("x1",X(i));cross.setAttribute("x2",X(i));d1.setAttribute("cx",X(i));d1.setAttribute("cy",Y(p.avg));d2.setAttribute("cx",X(i));d2.setAttribute("cy",Y(p.ops));
+    [cross,d1,d2].forEach(el=>el.style.display="");
+    tip.replaceChildren(h("b",{text:dstr(p.g.date)+(p.g.opp?" vs "+p.g.opp:"")}),h("span",{class:"muted",text:(i+1)+"번째 경기 · "+n(p.g.ab)+"타수 "+hitsOf(p.g)+"안타"}),
+      h("span",{},h("i",{class:"sw s1"}),"누적 타율 "+f3(p.avg)),h("span",{},h("i",{class:"sw s2"}),"누적 OPS "+f3(p.ops)));
+    const left=X(i)/W*100;tip.style.display="";
+    if(left>55){tip.style.left="auto";tip.style.right="calc("+(100-left)+"% + 12px)";}else{tip.style.right="auto";tip.style.left="calc("+left+"% + 12px)";}};
+  const hide=()=>{[cross,d1,d2].forEach(el=>el.style.display="none");tip.style.display="none";};
+  svg.addEventListener("pointermove",show);svg.addEventListener("pointerdown",show);svg.addEventListener("pointerleave",hide);
+  return h("div",{class:"card list"},h("h3",{text:"시즌 추이"}),
+    h("p",{class:"muted",style:"margin:0",text:"타석에 선 경기를 날짜순으로 쌓아 가며 계산한 누적 타율과 OPS입니다. 그래프 위에 손가락이나 마우스를 올리면 그 경기까지의 값이 보입니다."}),
+    h("div",{class:"lg"},h("span",{},h("i",{class:"sw s1"}),"누적 타율"),h("span",{},h("i",{class:"sw s2"}),"누적 OPS"),h("span",{text:"세로 점선은 연도가 바뀌는 지점"})),
+    h("div",{class:"trendwrap"},h("div",{class:"trendbox"},svg,tip)),
+    h("details",{},h("summary",{class:"muted",style:"cursor:pointer",text:"표로 보기"}),h("div",{class:"tw",style:"margin-top:8px"},h("table",{},
+      h("thead",{},h("tr",{},["날짜","상대","타수","안타","누적 타율","누적 OPS"].map(x=>h("th",{text:x})))),
+      h("tbody",{},pts.map(p=>h("tr",{},h("td",{text:dstr(p.g.date)}),h("td",{style:"text-align:left",text:p.g.opp||"-"}),h("td",{text:n(p.g.ab)}),h("td",{text:hitsOf(p.g)}),h("td",{class:"k",text:f3(p.avg)}),h("td",{class:"k",text:f3(p.ops)}))))))));
+}
+const PHEAD=["구분","등판","이닝","승","패","세","홀","피안타","피홈런","실점","자책","볼넷","사구","탈삼진","평균자책점","WHIP"];
+function pitchTable(title,rows){
+  rows=rows.map(([l,gs])=>[l,agg(gs)]).filter(([,t])=>t.pg);
+  if(!rows.length)return null;
+  return h("div",{class:"card list"},h("h3",{text:title}),h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},PHEAD.map(x=>h("th",{text:x})))),h("tbody",{},rows.map(([l,t])=>
+    h("tr",{},h("td",{class:"k",text:l}),[t.pg,ipText(t.outs),t.w,t.l,t.s,t.hd,t.ph,t.phr,t.pr,t.per,t.pbb,t.phbp,t.pk].map(x=>h("td",{text:x})),h("td",{class:"k",text:f2(t.era)}),h("td",{class:"k",text:f2(t.whip)})))))));
+}
+function vStats(){
+  const all=gamesSorted();
+  const addBtn=h("a",{class:"btn pri eo",href:"#edit",text:"경기 기록하기",onclick:()=>{form=null;}});
+  if(!all.length)return [profileCard(),h("div",{class:"row"},h("h2",{class:"grow",text:"통계"}),addBtn),
+    h("div",{class:"card"},h("h3",{text:"아직 기록된 경기가 없습니다"}),h("p",{class:"muted",style:"margin:6px 0 0",text:"경기를 하나 기록하면 타율, 출루율, 장타율, OPS가 여기에 계산됩니다. "}))];
+  const years=[...new Set(all.map(g=>String(g.date).slice(0,4)))].sort().reverse();
+  const teams=[...new Set(all.map(g=>g.team).filter(Boolean))],leagues=[...new Set(all.map(g=>g.league).filter(Boolean))];
+  if(flt.year&&!years.includes(flt.year))flt.year="";if(flt.team&&!teams.includes(flt.team))flt.team="";if(flt.league&&!leagues.includes(flt.league))flt.league="";
+  if(!KIND[flt.kind])flt.kind="";
+  const gs=all.filter(g=>(!flt.year||String(g.date).startsWith(flt.year))&&(!flt.team||g.team===flt.team)&&(!flt.league||g.league===flt.league)&&(!flt.kind||kindOf(g)===flt.kind));
+  const sel=(id,key,label,opts)=>h("label",{class:"f grow"},label,h("select",{id,value:flt[key],onchange:e=>{flt[key]=e.target.value;render();}},h("option",{value:"",text:"전체"}),opts.map(o=>h("option",{value:o,text:o}))));
+  const t=agg(gs);
+  const out=[profileCard(),h("div",{class:"row"},h("h2",{class:"grow",text:"통계"}),addBtn),
+    h("div",{class:"row"},sel("f-year","year","연도",years),sel("f-team","team","소속",teams),sel("f-league","league","리그",leagues),
+      h("label",{class:"f grow"},"구분",h("select",{id:"f-kind",value:flt.kind,onchange:e=>{flt.kind=e.target.value;render();}},h("option",{value:"",text:"공식 + 비공식"}),h("option",{value:"official",text:"공식만"}),h("option",{value:"extra",text:"비공식만"}))))];
+  if(!gs.length){out.push(h("div",{class:"card"},h("p",{style:"margin:0",text:"이 조건에 맞는 경기가 없습니다."})));return out;}
+  out.push(h("div",{class:"slash"},[["타율",t.avg],["출루율",t.obp],["장타율",t.slg],["OPS",t.ops]].map(([l,v])=>h("div",{class:"card"},h("span",{class:"muted",text:l}),h("b",{text:f3(v)})))));
+  out.push(h("div",{class:"counts"},[["경기",t.g],["타석",t.pa],["타수",t.ab],["안타",t.h],["2루타",t.h2],["3루타",t.h3],["홈런",t.hr],["타점",t.rbi],["득점",t.r],["볼넷",t.bb],["사구",t.hbp],["삼진",t.so],["도루",t.sb]].map(([l,v])=>h("div",{},h("b",{text:v}),h("span",{text:l})))));
+  out.push(h("div",{class:"card list"},h("h3",{text:"세부 지표"}),
+    h("div",{class:"counts"},[["순장타율",f3(t.iso)],["BABIP",f3(t.babip)],["볼넷/삼진",f2(t.bbk)],["볼넷 비율",pct(t.bbp)],["삼진 비율",pct(t.kp)],["도루 성공률",pct(t.sbp)],["장타 수",t.xbh],["루타",t.tb]].map(([l,v])=>h("div",{},h("b",{text:v}),h("span",{text:l})))),
+    h("p",{class:"muted",style:"margin:0",text:"순장타율 = 장타율 − 타율, BABIP = (안타 − 홈런) ÷ (타수 − 삼진 − 홈런 + 희생플라이), 볼넷·삼진 비율은 타석 대비."})));
+  out.push(recordsCard(gs),trendCard(gs));
+  const by=(fn)=>{const m=new Map();gs.forEach(g=>{const k=fn(g)||"없음";(m.get(k)||m.set(k,[]).get(k)).push(g);});return [...m.entries()];};
+  out.push(statTable("공식·비공식별",by(g=>KIND[kindOf(g)])),statTable("리그별",by(g=>g.league)),statTable("소속별",by(g=>g.team)),statTable("연도별",by(g=>String(g.date).slice(0,4))));
+  const posRows=[];POS.forEach(p=>{const x=gs.filter(g=>Array.isArray(g.pos)&&g.pos.includes(p));if(x.length)posRows.push([p,x]);});
+  out.push(statTable("포지션별 (그 포지션으로 뛴 경기의 타격 기록)",posRows));
+  if(t.pg){
+    out.push(h("h2",{style:"margin-top:8px",text:"투수 기록"}));
+    out.push(h("div",{class:"slash"},[["평균자책점",f2(t.era)],["WHIP",f2(t.whip)],["이닝",ipText(t.outs)],["승-패-세-홀",t.w+"-"+t.l+"-"+t.s+"-"+t.hd]].map(([l,v])=>h("div",{class:"card"},h("span",{class:"muted",text:l}),h("b",{text:v})))));
+    out.push(h("div",{class:"counts"},[["등판",t.pg],["피안타",t.ph],["피홈런",t.phr],["실점",t.pr],["자책점",t.per],["볼넷",t.pbb],["사구",t.phbp],["탈삼진",t.pk],["투구 수",t.pnp],["7이닝당 삼진",f2(t.k9)],["7이닝당 볼넷",f2(t.bb7)],["7이닝당 피안타",f2(t.h7)],["삼진/볼넷",f2(t.kbb)]].map(([l,v])=>h("div",{},h("b",{text:v}),h("span",{text:l})))));
+    out.push(pitchTable("투수 공식·비공식별",by(g=>KIND[kindOf(g)])),pitchTable("투수 리그별",by(g=>g.league)),pitchTable("투수 소속별",by(g=>g.team)),pitchTable("투수 연도별",by(g=>String(g.date).slice(0,4))));
+    out.push(h("p",{class:"muted",style:"margin:0",text:"평균자책점 = 자책점 × 7 ÷ 이닝 (7이닝 기준), 7이닝당 삼진 = 탈삼진 × 7 ÷ 이닝, WHIP = (피안타 + 볼넷) ÷ 이닝."}));
+  }
+  out.push(h("p",{class:"muted",style:"margin:0",text:"타율 = 안타 ÷ 타수, 출루율 = (안타 + 볼넷 + 사구) ÷ (타수 + 볼넷 + 사구 + 희생플라이), 장타율 = 루타 ÷ 타수, OPS = 출루율 + 장타율."}));
+  return out;
+}
+
+function vGames(){
+  const all=gamesSorted();
+  const out=[h("div",{class:"row"},h("h2",{class:"grow",text:"경기 기록 ("+all.length+"경기)"}),h("a",{class:"btn eo",href:"#import",text:"여러 경기 한꺼번에 넣기"}),h("a",{class:"btn pri eo",href:"#edit",text:"경기 기록하기",onclick:()=>{form=null;}}))];
+  if(!all.length){out.push(h("div",{class:"card"},h("p",{style:"margin:0",text:"아직 기록된 경기가 없습니다."})));return out;}
+  out.push(h("div",{class:"list"},all.map(g=>h("div",{class:"card game"},
+    h("span",{class:"d",text:String(g.date||"").replace(/-/g,".")}),
+    h("span",{class:"grow"},h("b",{text:[g.team,g.league].filter(Boolean).join(" · ")||"소속 미지정"}),g.opp?" vs "+g.opp:"",kindOf(g)==="extra"?[" ",h("span",{class:"pill",text:"비공식"})]:null,
+      h("br"),h("span",{class:"muted",text:(Array.isArray(g.pos)&&g.pos.length?g.pos.join("/")+" · ":"")+fullLine(g)}),
+      g.memo?[h("br"),h("span",{class:"muted",text:g.memo})]:null),
+    h("button",{class:"btn sm eo",type:"button",text:"수정",onclick:()=>{form=clone(g);location.hash="edit";}}),
+    h("button",{class:"btn sm red eo",type:"button",text:armed==="g-"+g.id?"한 번 더 누르면 삭제":"삭제",onclick:()=>arm("g-"+g.id,()=>{del("games",g.id);render();})})))));
+  return out;
+}
+
+function blankGame(){
+  const f={id:null,kind:"official",date:"",team:"",league:"",opp:"",pos:[],memo:"",pitched:false,pdec:""};
+  NUM.forEach(([k])=>f[k]=0);PNUM.forEach(([k])=>f[k]=0);return f;
+}
+function blankForm(){
+  const last=gamesSorted()[0],c=cfg(),f=blankGame();
+  f.date=today();f.team=last&&c.teams.includes(last.team)?last.team:(c.teams[0]||"");f.league=last&&c.leagues.includes(last.league)?last.league:(c.leagues[0]||"");
+  f.pos=last&&Array.isArray(last.pos)?last.pos.filter(p=>p!=="투수"):[];
+  return f;
+}
+function checkForm(f){
+  const hits=n(f.h1)+n(f.h2)+n(f.h3)+n(f.hr),sum=n(f.ab)+n(f.bb)+n(f.hbp)+n(f.sf)+n(f.sh),errs=[],notes=[];
+  if(hits>n(f.ab))errs.push("안타("+hits+")가 타수("+n(f.ab)+")보다 많습니다.");
+  if(n(f.pa)<sum)errs.push("타석("+n(f.pa)+")이 타수+볼넷+사구+희생타 합계("+sum+")보다 적습니다.");
+  if(n(f.so)>n(f.ab))errs.push("삼진("+n(f.so)+")이 타수("+n(f.ab)+")보다 많습니다.");
+  if(f.pitched){
+    if(n(f.per)>n(f.pr))errs.push("자책점("+n(f.per)+")이 실점("+n(f.pr)+")보다 많습니다.");
+    if(n(f.phr)>n(f.ph))errs.push("피홈런("+n(f.phr)+")이 피안타("+n(f.ph)+")보다 많습니다.");
+  }
+  if(!errs.length&&n(f.pa)>sum)notes.push("타석 "+(n(f.pa)-sum)+"개가 타수·볼넷·사구·희생타 어디에도 들어가지 않았습니다. 타격방해 같은 경우가 아니면 확인해 주세요.");
+  return {hits,sum,errs,notes};
+}
+function updHint(){
+  const el=document.getElementById("hint"),btn=document.getElementById("save");if(!el||!form)return;
+  const c=checkForm(form);
+  el.replaceChildren(h("p",{style:"margin:0;font-weight:700",text:fullLine(form)||lineOf(form)}),
+    c.errs.map(x=>h("p",{class:"warn",style:"margin:4px 0 0",text:x})),c.notes.map(x=>h("p",{class:"muted",style:"margin:4px 0 0",text:x})),
+    !c.errs.length&&!c.notes.length&&n(form.pa)?h("p",{class:"ok",style:"margin:4px 0 0",text:"타석 합계가 맞습니다."}):null);
+  if(btn)btn.disabled=!!c.errs.length||!form.date;
+}
+function vEdit(){
+  if(!form)form=blankForm();
+  const c=cfg(),f=form;
+  const teams=c.teams.includes(f.team)||!f.team?c.teams:[f.team,...c.teams],leagues=c.leagues.includes(f.league)||!f.league?c.leagues:[f.league,...c.leagues];
+  const setNum=(k,v,mx)=>{f[k]=n(v,mx);const i=document.getElementById("n-"+k);if(i&&i.value!==String(f[k]))i.value=f[k];updHint();};
+  const step=(k,label,mx=99)=>h("label",{class:"f"},label,h("span",{class:"step"},
+    h("button",{type:"button","aria-label":label+" 줄이기",text:"−",onclick:()=>setNum(k,n(f[k],mx)-1,mx)}),
+    h("input",{type:"number",id:"n-"+k,min:"0",max:String(mx),inputmode:"numeric",value:n(f[k],mx),oninput:e=>{f[k]=n(e.target.value,mx);updHint();},onblur:e=>{e.target.value=n(f[k],mx);},onfocus:e=>e.target.select()}),
+    h("button",{type:"button","aria-label":label+" 늘리기",text:"+",onclick:()=>setNum(k,n(f[k],mx)+1,mx)})));
+  const label=Object.fromEntries(NUM);
+  const save=()=>{
+    if(checkForm(f).errs.length||!f.date)return;
+    const g=clone(f);g.id=g.id||uid();g.createdAt=g.createdAt||Date.now();g.opp=(g.opp||"").trim().slice(0,30);g.memo=(g.memo||"").trim().slice(0,200);
+    NUM.forEach(([k])=>g[k]=n(g[k]));
+    g.kind=kindOf(g);g.pitched=!!g.pitched;PNUM.forEach(([k])=>g[k]=g.pitched?n(g[k],pmax(k)):0);g.pdec=g.pitched?(g.pdec||""):"";
+    if(!Array.isArray(g.pos))g.pos=[];
+    if(!put("games",g))return;form=null;toast("경기를 저장했습니다.");location.hash="games";
+  };
+  return h("div",{class:"card list",style:"gap:16px"},
+    h("h2",{text:f.id?"경기 수정":"경기 기록하기"}),
+    h("div",{class:"list",style:"gap:8px"},h("span",{class:"muted",text:"경기 구분"}),
+      h("div",{class:"chips"},[["official","공식 기록 경기"],["extra","비공식 경기 (연습·친선 등)"]].map(([v,l])=>h("button",{class:"chip"+(kindOf(f)===v?" on":""),type:"button","aria-pressed":kindOf(f)===v?"true":"false",text:l,
+        onclick:()=>{if(kindOf(f)===v)return;f.kind=v;if(v==="extra")f.league="";else if(!f.league)f.league=c.leagues[0]||"";render();}})))),
+    h("div",{class:"row"},
+      h("label",{class:"f"},"날짜",h("input",{type:"date",id:"e-date",value:f.date,oninput:e=>{f.date=e.target.value;updHint();}})),
+      h("label",{class:"f grow"},"소속",h("select",{id:"e-team",value:f.team,onchange:e=>f.team=e.target.value},teams.map(x=>h("option",{value:x,text:x})))),
+      h("label",{class:"f grow"},"리그",h("select",{id:"e-league",value:f.league||"",onchange:e=>f.league=e.target.value},h("option",{value:"",text:"리그 없음"}),leagues.map(x=>h("option",{value:x,text:x})))),
+      h("label",{class:"f grow"},"상대 팀 (선택)",h("input",{type:"text",id:"e-opp",maxlength:"30",value:f.opp||"",oninput:e=>f.opp=e.target.value}))),
+    h("div",{class:"list",style:"gap:8px"},h("span",{class:"muted",text:"포지션 (경기 중 바뀌었으면 여러 개 선택)"}),
+      h("div",{class:"chips"},POS.map(p=>{const on=f.pos.includes(p);return h("button",{class:"chip"+(on?" on":""),type:"button","aria-pressed":on?"true":"false",text:p,
+        onclick:e=>{const i=f.pos.indexOf(p);if(i>=0)f.pos.splice(i,1);else f.pos.push(p);if(p==="투수"&&f.pos.includes(p)&&!f.pitched){f.pitched=true;render();return;}const now=f.pos.includes(p);e.currentTarget.classList.toggle("on",now);e.currentTarget.setAttribute("aria-pressed",now?"true":"false");}});}))),
+    GROUPS.map(([title,keys])=>h("div",{class:"grp list",style:"gap:8px"},h("div",{class:"row"},h("h3",{class:"grow",text:title}),
+        title==="타석과 타수"?h("button",{class:"btn sm",type:"button",text:"타석 자동 계산",onclick:()=>{setNum("pa",checkForm(f).sum);}}):null),
+      h("div",{class:"nums"},keys.map(k=>step(k,label[k]))))),
+    h("div",{class:"grp list",style:"gap:10px"},h("div",{class:"row"},h("h3",{class:"grow",text:"투수 기록"}),
+        h("button",{class:"chip"+(f.pitched?" on":""),type:"button","aria-pressed":f.pitched?"true":"false",text:f.pitched?"이 경기에 던졌음":"던지지 않음",onclick:()=>{f.pitched=!f.pitched;render();}})),
+      f.pitched?[h("div",{class:"nums"},PNUM.map(([k,l])=>step(k,l,pmax(k)))),
+        h("div",{class:"list",style:"gap:8px"},h("span",{class:"muted",text:"승패 기록"}),h("div",{class:"chips"},DEC.map(([v,l])=>h("button",{class:"chip"+((f.pdec||"")===v?" on":""),type:"button","aria-pressed":(f.pdec||"")===v?"true":"false",text:l,onclick:()=>{f.pdec=v;render();}})))),
+        h("p",{class:"muted",style:"margin:0",text:"5와 1/3이닝은 이닝 5, 추가 아웃 1로 넣습니다."})]
+      :h("p",{class:"muted",style:"margin:0",text:"투수로 나온 경기라면 위 버튼을 눌러 기록을 입력하세요. 포지션에서 투수를 골라도 열립니다."})),
+    h("label",{class:"f"},"메모 (선택)",h("input",{type:"text",id:"e-memo",maxlength:"200",value:f.memo||"",oninput:e=>f.memo=e.target.value})),
+    h("div",{class:"card",id:"hint","aria-live":"polite",style:"background:var(--bg)"}),
+    h("div",{class:"row"},h("button",{class:"btn pri",type:"button",id:"save",text:f.id?"수정 내용 저장":"경기 저장",onclick:save}),
+      h("a",{class:"btn",href:"#games",text:"취소"}),
+      h("span",{class:"muted grow",text:"타석 자동 계산은 타수 + 볼넷 + 사구 + 희생플라이 + 희생번트를 더해 넣습니다."})));
+}
+
+/* ---------- 여러 경기 한꺼번에 넣기 ---------- */
+const ALIAS={kind:["구분","종류","경기구분"],date:["날짜","일자","경기일","date"],team:["소속","팀","소속팀","team"],league:["리그","league"],opp:["상대","상대팀","opp"],pos:["포지션","수비","수비위치","pos"],memo:["메모","비고","memo"],
+  pa:["타석","pa"],ab:["타수","ab"],h:["안타","총안타","h"],h1:["1루타","단타","1b"],h2:["2루타","2b"],h3:["3루타","3b"],hr:["홈런","hr"],bb:["볼넷","4구","bb"],hbp:["사구","몸에맞는공","데드볼","hbp"],so:["삼진","so","k"],rbi:["타점","rbi"],r:["득점","r"],sb:["도루","sb"],cs:["도루실패","도실","cs"],sf:["희생플라이","희플","희비","sf"],sh:["희생번트","희번","희타","sh"],
+  ip:["이닝","ip"],ph:["피안타"],phr:["피홈런"],pr:["실점"],per:["자책","자책점","er"],pbb:["피볼넷","볼넷허용"],phbp:["피사구","사구허용"],pk:["탈삼진"],pnp:["투구수","np"],pdec:["승패","결과"]};
+const DEFCOLS=["date","pa","ab","h","h2","h3","hr","rbi","r","bb","hbp","so","sb"];
+const DEFHEAD=["날짜","타석","타수","안타","2루타","3루타","홈런","타점","득점","볼넷","사구","삼진","도루"];
+const POSMAP={"투":"투수","p":"투수","포":"포수","c":"포수","1루":"1루수","1b":"1루수","2루":"2루수","2b":"2루수","3루":"3루수","3b":"3루수","유":"유격수","ss":"유격수","좌":"좌익수","lf":"좌익수","중":"중견수","cf":"중견수","우":"우익수","rf":"우익수","지":"지명타자","지타":"지명타자","dh":"지명타자"};
+const DECMAP={"승":"W","w":"W","패":"L","l":"L","세":"S","세이브":"S","s":"S","sv":"S","홀":"H","홀드":"H","h":"H","hld":"H"};
+const norm=x=>String(x==null?"":x).toLowerCase().replace(/[\s_()]/g,"");
+const keyOf=x=>{const v=norm(x);if(!v)return null;for(const k in ALIAS)if(ALIAS[k].includes(v))return k;return null;};
+const mkDate=(y,mo,d)=>{mo=+mo;d=+d;if(!(mo>=1&&mo<=12&&d>=1&&d<=31)||!/^\d{4}$/.test(String(y)))return "";return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");};
+function parseDate(v,year){
+  v=String(v||"").trim();let m;
+  if((m=v.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/))||(m=v.match(/^(\d{4})(\d{2})(\d{2})$/)))return mkDate(m[1],m[2],m[3]);
+  if((m=v.match(/^(\d{2})\D+(\d{1,2})\D+(\d{1,2})\D*$/)))return mkDate("20"+m[1],m[2],m[3]);
+  if((m=v.match(/^(\d{1,2})\D+(\d{1,2})\D*$/)))return mkDate(year,m[1],m[2]);
+  return "";
+}
+function parseIP(v){
+  v=String(v||"").trim().replace("⅓"," 1/3").replace("⅔"," 2/3").trim();let m;
+  if((m=v.match(/^(\d+)\s+([12])\/3$/)))return +m[1]*3+ +m[2];
+  if((m=v.match(/^([12])\/3$/)))return +m[1];
+  if((m=v.match(/^(\d+)(?:\.([012]))?$/)))return +m[1]*3+(+m[2]||0);
+  return 0;
+}
+function parsePos(v){const out=[];String(v||"").split(/[\/,·\s]+/).forEach(x=>{const k=norm(x),p=POS.includes(x)?x:POSMAP[k];if(p&&!out.includes(p))out.push(p);});return out;}
+const sig=g=>[kindOf(g),g.date,g.team,g.league,n(g.pa),n(g.ab),n(g.h1),n(g.h2),n(g.h3),n(g.hr),outsOf(g)].join("|");
+function parseImport(){
+  const lines=imp.text.split(/\r?\n/).filter(l=>l.trim());
+  if(!lines.length)return [];
+  const delim=lines.some(l=>l.includes("\t"))?"\t":lines.some(l=>l.includes(","))?",":null;
+  const cut=l=>(delim?l.split(delim):l.trim().split(/\s+/)).map(x=>x.trim());
+  let cols=DEFCOLS,start=0;const first=cut(lines[0]);
+  if(first.filter(c=>keyOf(c)).length>=2){cols=first.map(keyOf);start=1;}
+  const exist=new Set(Object.values(S.games).map(sig)),rows=[];
+  for(let i=start;i<lines.length;i++){
+    const cells=cut(lines[i]),g=blankGame(),raw={},errs=[];
+    cols.forEach((k,j)=>{if(k&&cells[j]!==undefined&&cells[j]!=="")raw[k]=cells[j];});
+    g.kind=raw.kind!==undefined?(/비공식|연습|친선/.test(raw.kind)?"extra":"official"):(imp.kind==="extra"?"extra":"official");
+    g.date=parseDate(raw.date,imp.year);if(!g.date)errs.push("날짜를 읽지 못했습니다.");
+    g.team=(cols.includes("team")?(raw.team||""):(imp.team||"")).slice(0,30);g.league=(cols.includes("league")?(raw.league||""):(g.kind==="extra"?"":(imp.league||""))).slice(0,30);g.opp=(raw.opp||"").slice(0,30);g.memo=(raw.memo||"").slice(0,200);g.pos=raw.pos?parsePos(raw.pos):[];
+    NUM.forEach(([k])=>g[k]=n(raw[k]));
+    if(raw.h!==undefined&&raw.h1===undefined){const x=n(raw.h)-g.h2-g.h3-g.hr;if(x<0)errs.push("안타 수가 2루타·3루타·홈런 합계보다 적습니다.");else g.h1=x;}
+    if(raw.pa===undefined)g.pa=g.ab+g.bb+g.hbp+g.sf+g.sh;
+    if(["ip","ph","phr","pr","per","pbb","phbp","pk","pnp","pdec"].some(k=>raw[k]!==undefined&&raw[k]!=="0"&&raw[k]!=="-")){
+      g.pitched=true;const o=parseIP(raw.ip);g.pinn=Math.min(99,Math.floor(o/3));g.pout=o%3;PSUM.forEach(k=>g[k]=n(raw[k]));g.pnp=n(raw.pnp,300);g.pdec=DECMAP[norm(raw.pdec)]||"";
+      if(!g.pos.includes("투수"))g.pos.push("투수");
+    }
+    errs.push(...checkForm(g).errs);
+    rows.push({g,errs,dup:!errs.length&&exist.has(sig(g)),line:i+1});
+  }
+  return rows;
+}
+async function doImport(){
+  if(imp.busy)return;
+  const ok=parseImport().filter(r=>!r.errs.length&&!r.dup);if(!ok.length||!canWrite())return;
+  imp.busy=true;render();
+  let base=Date.now();
+  for(const r of ok){const g=clone(r.g);g.id=uid();g.createdAt=base++;put("games",g);const q=queue["games/"+g.id];if(q)await q;}
+  imp.text="";imp.rows=null;imp.busy=false;toast(ok.length+"경기를 가져왔습니다.");location.hash="games";
+}
+function vImport(){
+  const c=cfg();
+  if(!c.teams.includes(imp.team))imp.team=c.teams[0]||"";if(!c.leagues.includes(imp.league))imp.league=c.leagues[0]||"";
+  const out=[h("div",{},h("h2",{text:"여러 경기 한꺼번에 넣기"}),h("p",{class:"muted",style:"margin:4px 0 0",text:"엑셀이나 기록 사이트의 표를 복사해 붙여 넣으면 한 줄을 한 경기로 읽습니다. 미리보기로 확인한 뒤 가져옵니다."}))];
+  const rows=imp.rows,okN=rows?rows.filter(r=>!r.errs.length&&!r.dup).length:0;
+  out.push(h("div",{class:"card list",style:"gap:12px"},
+    h("div",{class:"row"},
+      h("label",{class:"f grow"},"구분 (표에 없을 때)",h("select",{id:"imp-kind",value:imp.kind,onchange:e=>{imp.kind=e.target.value;}},h("option",{value:"official",text:"공식 기록 경기"}),h("option",{value:"extra",text:"비공식 경기 (리그 없음)"}))),
+      h("label",{class:"f grow"},"소속 (표에 없을 때)",h("select",{id:"imp-team",value:imp.team,onchange:e=>{imp.team=e.target.value;}},c.teams.map(x=>h("option",{value:x,text:x})))),
+      h("label",{class:"f grow"},"리그 (표에 없을 때)",h("select",{id:"imp-league",value:imp.league,onchange:e=>{imp.league=e.target.value;}},c.leagues.map(x=>h("option",{value:x,text:x})))),
+      h("label",{class:"f"},"연도 (날짜에 연도가 없을 때)",h("input",{type:"number",id:"imp-year",min:"2000",max:"2100",value:imp.year,oninput:e=>{imp.year=e.target.value;}}))),
+    h("label",{class:"f"},"기록 붙여 넣기",h("textarea",{id:"imp-text",spellcheck:"false",placeholder:DEFHEAD.join("\t")+"\n2026-05-03\t4\t3\t2\t1\t0\t0\t2\t1\t1\t0\t1\t1",value:imp.text,oninput:e=>{imp.text=e.target.value;}})),
+    h("div",{class:"row"},
+      h("button",{class:"btn pri",type:"button",text:"미리보기",onclick:()=>{imp.rows=parseImport();render();}}),
+      h("button",{class:"btn",type:"button",text:"머리글 줄 넣기",onclick:()=>{if(!imp.text.trim()){imp.text=DEFHEAD.join("\t")+"\n";imp.rows=null;render();const t=document.getElementById("imp-text");if(t){t.focus();t.selectionStart=t.selectionEnd=t.value.length;}}else toast("이미 내용이 있습니다. 비운 뒤 눌러 주세요.");}}),
+      h("a",{class:"btn",href:"#games",text:"돌아가기"})),
+    h("details",{},h("summary",{class:"muted",style:"cursor:pointer",text:"표를 읽는 규칙"}),
+      h("ul",{class:"muted",style:"margin:8px 0 0;padding-left:20px"},
+        h("li",{text:"첫 줄이 머리글이면 그 이름대로 읽고 열 순서는 상관없습니다. 머리글이 없으면 "+DEFHEAD.join(", ")+" 순서로 읽습니다."}),
+        h("li",{text:"타격 머리글: 구분(공식/비공식), 날짜, 소속, 리그, 상대, 포지션, 타석, 타수, 안타, 1루타, 2루타, 3루타, 홈런, 볼넷, 사구, 삼진, 타점, 득점, 도루, 도루실패, 희생플라이, 희생번트, 메모. PA·AB·H·2B·HR 같은 영문 약어도 됩니다."}),
+        h("li",{text:"투수 머리글: 이닝(5.1 또는 5 1/3), 피안타, 피홈런, 실점, 자책, 피볼넷, 피사구, 탈삼진, 투구수, 승패."}),
+        h("li",{text:"안타만 있고 1루타가 없으면 안타에서 2루타·3루타·홈런을 뺀 값을 1루타로 넣습니다. 타석이 없으면 타수 + 볼넷 + 사구 + 희생타로 계산합니다."}),
+        h("li",{text:"날짜는 2026-05-03, 2026.5.3, 5/3 형태를 읽습니다. 이미 같은 날짜·소속·리그·기록의 경기가 있으면 건너뜁니다."})))));
+  if(rows){
+    const bad=rows.filter(r=>r.errs.length).length,dup=rows.filter(r=>r.dup).length;
+    out.push(h("div",{class:"card list"},
+      h("div",{class:"row"},h("h3",{class:"grow",text:"미리보기: 가져올 경기 "+okN+" · 오류 "+bad+" · 이미 있는 기록 "+dup}),
+        h("button",{class:"btn pri",type:"button",disabled:!okN||imp.busy,text:imp.busy?"가져오는 중":okN+"경기 가져오기",onclick:doImport})),
+      rows.length?h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},["줄","날짜","소속 · 리그","기록","상태"].map(x=>h("th",{text:x})))),
+        h("tbody",{},rows.map(r=>h("tr",{},h("td",{text:r.line}),h("td",{style:"text-align:left",text:r.g.date||"-"}),h("td",{style:"text-align:left",text:[r.g.team,r.g.league].filter(Boolean).join(" · ")}),
+          h("td",{style:"text-align:left;white-space:normal;min-width:220px",text:(r.g.pos.length?r.g.pos.join("/")+" · ":"")+fullLine(r.g)}),
+          h("td",{style:"text-align:left;white-space:normal;min-width:160px",class:r.errs.length?"warn":r.dup?"muted":"ok",text:r.errs.length?r.errs.join(" "):r.dup?"이미 있음, 건너뜀":"가져옴"}))))))
+        :h("p",{class:"muted",style:"margin:0",text:"읽을 줄이 없습니다. 기록을 붙여 넣고 다시 눌러 주세요."})));
+  }
+  return out;
+}
+
+function vSettings(){
+  const c=cfg(),used={teams:new Set(Object.values(S.games).map(g=>g.team)),leagues:new Set(Object.values(S.games).map(g=>g.league))};
+  const saveCfg=nc=>{put("config",{id:"main",teams:nc.teams,leagues:nc.leagues,profile:nc.profile||{}});render();};
+  const block=(key,title,ph)=>{
+    const add=()=>{const i=document.getElementById("add-"+key),v=i.value.trim().slice(0,30);if(!v)return;if(c[key].includes(v)){toast("이미 있는 이름입니다.");return;}
+      const nc=clone(c);nc[key].push(v);saveCfg(nc);document.getElementById("add-"+key).focus();};
+    return h("div",{class:"card list",style:"gap:8px"},h("h3",{text:title}),
+      c[key].map(x=>h("div",{class:"row",style:"border-top:1px solid var(--line);padding-top:8px"},h("span",{class:"grow",text:x}),
+        used[key].has(x)?h("span",{class:"muted",text:"경기 기록 있음"}):
+        h("button",{class:"btn sm red",type:"button",text:armed===key+x?"한 번 더 누르면 삭제":"삭제",onclick:()=>arm(key+x,()=>{const nc=clone(c);nc[key]=nc[key].filter(y=>y!==x);saveCfg(nc);})}))),
+      h("div",{class:"row",style:"border-top:1px solid var(--line);padding-top:8px"},
+        h("input",{type:"text",id:"add-"+key,class:"grow",maxlength:"30",placeholder:ph,"aria-label":ph,onkeydown:e=>{if(e.key==="Enter")add();}}),
+        h("button",{class:"btn sm",type:"button",text:"추가",onclick:add})));
+  };
+  const pf=c.profile,HANDS=["우투우타","우투좌타","우투양타","좌투좌타","좌투우타","좌투양타"];
+  const profBlock=()=>{
+    const val=id=>{const e=document.getElementById(id);return e?e.value.trim():"";};
+    const save=()=>{const nc=clone(c);nc.profile={name:val("pf-name").slice(0,20),number:val("pf-number").slice(0,3),pos:val("pf-pos"),hand:val("pf-hand"),team:val("pf-team").slice(0,40),bio:val("pf-bio").slice(0,120)};
+      if(put("config",{id:"main",teams:nc.teams,leagues:nc.leagues,profile:nc.profile}))toast("프로필을 저장했습니다.");render();};
+    return h("div",{class:"card list",style:"gap:12px"},h("h3",{text:"프로필"}),
+      h("p",{class:"muted",style:"margin:0",text:"통계 화면 맨 위와 페이지 제목에 표시됩니다. 공개 페이지이니 보여도 되는 내용만 적어 주세요."}),
+      h("div",{class:"row"},
+        h("label",{class:"f grow"},"이름",h("input",{type:"text",id:"pf-name",maxlength:"20",value:pf.name||""})),
+        h("label",{class:"f"},"등번호",h("input",{type:"text",id:"pf-number",maxlength:"3",inputmode:"numeric",style:"width:90px",value:pf.number||""})),
+        h("label",{class:"f grow"},"주 포지션",h("select",{id:"pf-pos",value:pf.pos||""},h("option",{value:"",text:"표시 안 함"}),POS.map(x=>h("option",{value:x,text:x})))),
+        h("label",{class:"f grow"},"투타",h("select",{id:"pf-hand",value:pf.hand||""},h("option",{value:"",text:"표시 안 함"}),HANDS.map(x=>h("option",{value:x,text:x}))))),
+      h("label",{class:"f"},"소속 표시 (예: 광운대 페가수스 · 구천)",h("input",{type:"text",id:"pf-team",maxlength:"40",value:pf.team||""})),
+      h("label",{class:"f"},"한 줄 소개",h("input",{type:"text",id:"pf-bio",maxlength:"120",value:pf.bio||""})),
+      h("div",{class:"row"},h("button",{class:"btn pri",type:"button",text:"프로필 저장",onclick:save})));
+  };
+  return [h("div",{},h("h2",{text:"프로필과 소속·리그"}),h("p",{class:"muted",style:"margin:4px 0 0",text:"프로필은 방문자에게 보이는 소개이고, 소속과 리그는 경기를 기록할 때 고르는 목록입니다. 이미 경기 기록에 쓰인 이름은 통계가 흐트러지지 않도록 삭제할 수 없습니다."})),
+    profBlock(),block("teams","소속 팀","새 소속 팀 이름"),block("leagues","리그","새 리그 이름")];
+}
+
+function start(d){if(d&&d.form)form=d.form;if(d&&d.impText)imp.text=d.impText;if(d&&d.flt)flt=d.flt;init();}
+window.claude?.hot?.snapshot?.(()=>({form,flt,impText:imp.text}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
